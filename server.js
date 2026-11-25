@@ -81,16 +81,20 @@ metricsServer.listen(4003, "0.0.0.0", () => {
     console.log("Metrics server started on port 4003");
 });
 
-// Start Kafka consumer in the same process
 console.log("Starting GeoFind Kafka Consumer...");
 
 const consumer = await startConsumer();
 
+if (consumer) {
+    console.log("Kafka consumer is running!");
+} else {
+    console.log("Kafka disabled/unavailable - continuing without it.");
+}
+
 console.log("GraphQL server started at", url);
-console.log("GeoFind API and Kafka consumer are running!");
+console.log("GeoFind API is running!");
 
 
-// Graceful shutdown
 let shuttingDown = false;
 
 async function shutdown(signal) {
@@ -100,8 +104,11 @@ async function shutdown(signal) {
     console.log(`${signal} received. Shutting down GeoFind...`);
 
     try {
-        await consumer.stop();
-        await consumer.disconnect();
+        // Stop Kafka only if consumer exists
+        if (consumer) {
+            await consumer.stop();
+            await consumer.disconnect();
+        }
 
         await server.stop();
 
