@@ -1,9 +1,14 @@
 
-import kafka from "./kafka.js";
+import kafka, { kafkaEnabled } from "./kafka.js";
 import { kafkaMessagesCounter } from "./promethus.js";
 import redis from "./redis.js";
 
 export async function startConsumer() {
+    if (!kafkaEnabled || !kafka) {
+        console.log("Kafka disabled - skipping consumer");
+        return null;
+    }
+
     const consumer = kafka.consumer({
         groupId: "search-analytics-group"
     });
@@ -22,14 +27,15 @@ export async function startConsumer() {
                 if (!message.value) return;
 
                 const event = JSON.parse(message.value.toString());
-                console.log("RAW KAFKA EVENT",event)
+
+                console.log("RAW KAFKA EVENT", event);
+
                 console.log("Search event received:", {
                     category: event.category,
                     result: event.result
                 });
 
                 await redis.incr("analytics:totalSearches");
-
                 kafkaMessagesCounter.inc();
 
                 console.log(
@@ -40,8 +46,10 @@ export async function startConsumer() {
         });
 
         return consumer;
+
     } catch (error) {
+        console.error("Kafka consumer unavailable:", error.message);
         await consumer.disconnect().catch(() => {});
-        throw error;
+        return null;
     }
 }
